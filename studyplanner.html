@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Study Planner — Advanced</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827; --muted:#1f2937; --text:#e5e7eb; --accent:#22c55e; --warn:#f59e0b; --danger:#ef4444; --ring:#22c55e55;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b1223,#0f172a);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:#0f172acc;backdrop-filter:blur(8px);border-bottom:1px solid #1f2937}
+  h1{margin:0;padding:16px 20px;font-weight:700;letter-spacing:.3px}
+  .container{max-width:1100px;margin:24px auto;padding:0 16px}
+  .grid{display:grid;gap:16px}
+  @media(min-width:900px){.grid{grid-template-columns:2fr 1.2fr}}
+  .card{background:var(--panel);border:1px solid #1f2937;border-radius:18px;padding:16px;box-shadow:0 10px 30px #00000040}
+  .card h2{margin:4px 0 12px 0;font-size:1.1rem}
+  input,select,textarea,button{background:#0b1223;color:var(--text);border:1px solid #243042;border-radius:12px;padding:10px 12px}
+  input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 3px var(--ring);border-color:#2a3c4f}
+  label{font-size:.9rem;opacity:.9}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1}
+  .btn{cursor:pointer;border:none;background:var(--accent);color:#072b13;padding:10px 14px;border-radius:12px;font-weight:700}
+  .btn.secondary{background:#374151;color:#e5e7eb}
+  .btn.warn{background:var(--warn);color:#1f1403}
+  .btn.danger{background:var(--danger);color:#2b0909}
+  .kpi{display:flex;gap:12px}
+  .kpi .pill{background:#0b1223;border:1px solid #1f2937;padding:10px 12px;border-radius:999px;font-size:.86rem;white-space:nowrap}
+  .list{margin:8px 0;display:grid;gap:8px}
+  .item{background:#0b1223;border:1px solid #1f2937;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+  .item .meta{font-size:.84rem;opacity:.8}
+  .badge{padding:4px 8px;background:#1f2937;border-radius:999px;font-size:.75rem}
+  .progress{height:9px;background:#0b1223;border:1px solid #1f2937;border-radius:999px;overflow:hidden}
+  .bar{height:100%;width:0;background:var(--accent);transition:width .3s ease}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .tab{padding:8px 12px;border:1px solid #1f2937;border-radius:999px;background:#0b1223;cursor:pointer}
+  .tab.active{background:#16301f;border-color:#1f5837}
+  .muted{opacity:.7}
+  .right{margin-left:auto}
+  .hidden{display:none!important}
+  .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+  .note{white-space:pre-wrap}
+  .danger-zone{border:1px dashed #7f1d1d;padding:12px;border-radius:12px;background:#160b0b}
+  .center{display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+<header><h1>📚 Smart Study Planner — Advanced</h1></header>
+<div class="container grid">
+
+  <!-- LEFT: Planner + Timetable -->
+  <section class="card">
+    <h2>📆 Timetable & Study Sessions</h2>
+    <div class="tabs" id="dayTabs"></div>
+    <form id="sessionForm" class="row" autocomplete="off">
+      <input required id="subject" placeholder="Subject / Topic"/>
+      <select id="day" title="Day">
+        <option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option>
+        <option>Fri</option><option>Sat</option><option>Sun</option>
+      </select>
+      <input required type="time" id="start"/>
+      <input required type="time" id="end"/>
+      <button class="btn" type="submit">Add Session</button>
+    </form>
+
+    <div class="kpi" id="kpi">
+      <div class="pill">Planned: <b id="kpiPlanned">0</b></div>
+      <div class="pill">Completed: <b id="kpiDone">0</b></div>
+      <div class="pill">Streak: <b id="kpiStreak">0</b> days</div>
+      <div class="pill right">Upcoming: <span id="nextUp" class="mono muted">—</span></div>
+    </div>
+
+    <div class="progress" title="Completion today">
+      <div class="bar" id="progressBar"></div>
+    </div>
+
+    <div id="sessionList" class="list" style="margin-top:10px;"></div>
+  </section>
+
+  <!-- RIGHT: Focus Mode -->
+  <section class="card">
+    <h2>🎯 Focus / Pomodoro</h2>
+    <div class="row">
+      <label>Work (min)<input type="number" id="pomoWork" value="25" min="1"></label>
+      <label>Break (min)<input type="number" id="pomoBreak" value="5" min="1"></label>
+      <label>Long Break (min)<input type="number" id="pomoLong" value="15" min="1"></label>
+      <label>Cycles<input type="number" id="pomoCycles" value="4" min="1"></label>
+    </div>
+    <div class="center" style="margin:10px 0 4px">
+      <div id="timerDisplay" class="mono" style="font-size:48px;letter-spacing:2px;">25:00</div>
+    </div>
+    <div class="row center">
+      <button class="btn" id="startPomo">Start</button>
+      <button class="btn secondary" id="pausePomo">Pause</button>
+      <button class="btn warn" id="resetPomo">Reset</button>
+      <button class="btn secondary" id="fullBtn">Full-screen</button>
+      <label class="pill"><input id="hideUI" type="checkbox"> Hide distractions</label>
+    </div>
+    <p class="muted center" id="pomoPhase">Ready to focus.</p>
+  </section>
+
+  <!-- LEFT: Notes & Files -->
+  <section class="card">
+    <h2>📝 Notes & 📎 Files</h2>
+    <form id="noteForm" class="row">
+      <input id="noteTitle" placeholder="Note title" required>
+      <textarea id="noteBody" placeholder="Write your note…" rows="3" required></textarea>
+      <button class="btn" type="submit">Save Note</button>
+    </form>
+    <div id="notesList" class="list"></div>
+    <hr style="border-color:#1f2937;margin:12px 0">
+    <form id="fileForm" class="row">
+      <input type="file" id="fileInput" multiple>
+      <button class="btn secondary" type="submit">Upload Files</button>
+      <span class="muted">Small files only (a few MB). Stored locally.</span>
+    </form>
+    <div id="filesList" class="list"></div>
+    <div class="danger-zone">
+      <div class="row">
+        <button class="btn danger" id="exportBtn">Export Data</button>
+        <input id="importInput" type="file" accept=".json" />
+        <button class="btn warn" id="importBtn">Import</button>
+        <button class="btn secondary" id="clearBtn" title="Keeps settings">Clear All</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Settings / Reminders -->
+  <section class="card">
+    <h2>🔔 Reminders & Settings</h2>
+    <div class="row">
+      <label>Notify before (minutes)
+        <input type="number" id="notifyBefore" value="5" min="0">
+      </label>
+      <label>Sound
+        <select id="soundSel">
+          <option value="ding">Ding</option>
+          <option value="bell">Bell</option>
+          <option value="pop">Pop</option>
+        </select>
+      </label>
+      <label>Auto break after (mins)
+        <input type="number" id="autoBreak" value="50" min="10">
+      </label>
+    </div>
+    <p class="muted">Allow notification permission in your browser for timely study & break alerts.</p>
+    <div class="row">
+      <button class="btn" id="testNotif">Test Notification</button>
+      <button class="btn secondary" id="reqPerm">Request Permission</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- tiny inlined sounds (base64 wav) -->
+<audio id="snd-ding" preload="auto">
+  <source src="data:audio/wav;base64,UklGRpQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABYB..."/>
+  <!-- short, trimmed; different options below -->
+</audio>
+<audio id="snd-bell" preload="auto">
+  <source src="data:audio/wav;base64,UklGRpQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABYB..."/>
+</audio>
+<audio id="snd-pop" preload="auto">
+  <source src="data:audio/wav;base64,UklGRpQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABYB..."/>
+</audio>
+
+<script>
+/* ========= Utilities & Persistence ========= */
+const $ = s=>document.querySelector(s);
+const $$ = s=>document.querySelectorAll(s);
+const state = JSON.parse(localStorage.getItem('ssp-advanced')||'{}');
+state.sessions ??= [];   // [{id, subject, day, start, end, doneDates:[]}]
+state.notes ??= [];      // [{id,title,body,ts}]
+state.files ??= [];      // [{id,name,size,ts,dataUrl}]
+state.streak ??= 0;
+state.lastDoneDate ??= '';
+state.settings ??= { notifyBefore:5, sound:'ding', autoBreak:50, pomo:{work:25,break:5,long:15,cycles:4} };
+
+function save(){ localStorage.setItem('ssp-advanced', JSON.stringify(state)); }
+
+function todayStr(){ const d=new Date(); return d.toISOString().slice(0,10); }
+function hmToDate(hm, dayLabel){
+  // Build Date for next upcoming occurrence of the given weekday & hh:mm in local tz
+  const map={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+  const now=new Date();
+  let target=new Date(now); target.setHours(+hm.slice(0,2), +hm.slice(3), 0, 0);
+  const want=map[dayLabel]; const cur=now.getDay();
+  const delta=(want - cur + 7) % 7 || (target<now?7:0);
+  target.setDate(now.getDate()+delta);
+  return target;
+}
+function minutes(n){return n*60*1000}
+
+/* ========= Tabs for Days ========= */
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const dayTabs = $('#dayTabs');
+let activeDay = days[new Date().getDay()===0?6:new Date().getDay()-1];
+function renderTabs(){
+  dayTabs.innerHTML='';
+  days.forEach(d=>{
+    const b=document.createElement('button');
+    b.className='tab'+(d===activeDay?' active':'');
+    b.textContent=d;
+    b.onclick=()=>{activeDay=d; renderSessions(); renderTabs();}
+    dayTabs.appendChild(b);
+  });
+}
+
+/* ========= Sessions CRUD ========= */
+const sessionList = $('#sessionList');
+const kpiPlanned=$('#kpiPlanned'), kpiDone=$('#kpiDone'), kpiStreak=$('#kpiStreak'), nextUp=$('#nextUp');
+const progressBar=$('#progressBar');
+
+$('#sessionForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const subject=$('#subject').value.trim();
+  const day=$('#day').value;
+  const start=$('#start').value, end=$('#end').value;
+  if(!subject||!start||!end) return;
+  const s={id:crypto.randomUUID(),subject,day,start,end,doneDates:[]};
+  state.sessions.push(s); save();
+  e.target.reset();
+  scheduleAllReminders();
+  renderSessions();
+});
+
+function sessionRow(s){
+  const isToday = s.day===activeDay;
+  const doneToday = s.doneDates.includes(todayStr());
+  const wrap=document.createElement('div'); wrap.className='item';
+  const when=`${s.day} ${s.start}–${s.end}`;
+  wrap.innerHTML=`
+    <div>
+      <div><b>${s.subject}</b> <span class="badge">${when}</span></div>
+      <div class="meta">Next: ${hmToDate(s.start,s.day).toLocaleString()}</div>
+    </div>
+    <div class="row" style="flex:0">
+      <button class="btn ${doneToday?'secondary':''}" data-act="toggle">${doneToday?'Undo':'Done'}</button>
+      <button class="btn warn" data-act="edit">Edit</button>
+      <button class="btn danger" data-act="del">Delete</button>
+    </div>`;
+  wrap.querySelector('[data-act="toggle"]').onclick=()=>toggleDone(s.id);
+  wrap.querySelector('[data-act="del"]').onclick=()=>delSession(s.id);
+  wrap.querySelector('[data-act="edit"]').onclick=()=>editSession(s.id);
+  return wrap;
+}
+function renderSessions(){
+  renderKPIs();
+  sessionList.innerHTML='';
+  state.sessions
+    .filter(s=>s.day===activeDay)
+    .sort((a,b)=>a.start.localeCompare(b.start))
+    .forEach(s=>sessionList.appendChild(sessionRow(s)));
+}
+function renderKPIs(){
+  const todayName = days[new Date().getDay()===0?6:new Date().getDay()-1];
+  const today = state.sessions.filter(s=>s.day===todayName);
+  const done = today.filter(s=>s.doneDates.includes(todayStr()));
+  kpiPlanned.textContent=today.length;
+  kpiDone.textContent=done.length;
+  const pct = today.length ? Math.round(100*done.length/today.length) : 0;
+  progressBar.style.width = pct+'%';
+  kpiStreak.textContent = state.streak ?? 0;
+  // next upcoming
+  const upcoming = state.sessions
+    .map(s=>({s, dt: hmToDate(s.start, s.day)}))
+    .filter(o=>o.dt>new Date())
+    .sort((a,b)=>a.dt-b.dt)[0];
+  nextUp.textContent = upcoming ? `${upcoming.s.subject} @ ${upcoming.dt.toLocaleString()}` : '—';
+}
+function toggleDone(id){
+  const s=state.sessions.find(x=>x.id===id);
+  const t=todayStr();
+  const i=s.doneDates.indexOf(t);
+  if(i>=0) s.doneDates.splice(i,1);
+  else {
+    s.doneDates.push(t);
+    // update streak if toggled today
+    if(state.lastDoneDate!==t){
+      const y=new Date(); y.setDate(y.getDate()-1);
+      const yStr=y.toISOString().slice(0,10);
+      if(state.lastDoneDate===yStr) state.streak=(state.streak||0)+1;
+      else state.streak=1;
+      state.lastDoneDate=t;
+    }
+  }
+  save(); renderSessions();
+}
+function delSession(id){
+  if(!confirm('Delete this session?')) return;
+  state.sessions = state.sessions.filter(s=>s.id!==id);
+  save(); scheduleAllReminders(); renderSessions();
+}
+function editSession(id){
+  const s=state.sessions.find(x=>x.id===id);
+  const subject=prompt('Subject', s.subject); if(subject===null) return;
+  const day=prompt('Day (Mon..Sun)', s.day); if(day===null) return;
+  const start=prompt('Start (HH:MM)', s.start); if(start===null) return;
+  const end=prompt('End (HH:MM)', s.end); if(end===null) return;
+  Object.assign(s,{subject,day,start,end}); save(); scheduleAllReminders(); renderSessions();
+}
+
+/* ========= Notes ========= */
+const notesList=$('#notesList');
+$('#noteForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  state.notes.unshift({id:crypto.randomUUID(), title:$('#noteTitle').value.trim(), body:$('#noteBody').value.trim(), ts:Date.now()});
+  save(); e.target.reset(); renderNotes();
+});
+function renderNotes(){
+  notesList.innerHTML='';
+  state.notes.forEach(n=>{
+    const d=document.createElement('div'); d.className='item';
+    d.innerHTML=`
+      <div><b>${n.title}</b> <span class="meta">(${new Date(n.ts).toLocaleString()})</span>
+        <div class="note muted">${n.body}</div>
+      </div>
+      <div class="row" style="flex:0">
+        <button class="btn warn" data-act="edit">Edit</button>
+        <button class="btn danger" data-act="del">Delete</button>
+      </div>`;
+    d.querySelector('[data-act="del"]').onclick=()=>{
+      if(confirm('Delete note?')){ state.notes=state.notes.filter(x=>x.id!==n.id); save(); renderNotes(); }
+    };
+    d.querySelector('[data-act="edit"]').onclick=()=>{
+      const t=prompt('Title', n.title); if(t===null) return;
+      const b=prompt('Body', n.body); if(b===null) return;
+      Object.assign(n,{title:t,body:b}); save(); renderNotes();
+    };
+    notesList.appendChild(d);
+  });
+}
+
+/* ========= Files ========= */
+const filesList=$('#filesList');
+$('#fileForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const files=[...$('#fileInput').files];
+  if(!files.length) return;
+  for(const f of files){
+    // store as data URL (mind LocalStorage limits ~5-10MB total)
+    const dataUrl = await new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(f); });
+    state.files.unshift({id:crypto.randomUUID(), name:f.name, size:f.size, ts:Date.now(), dataUrl});
+  }
+  save(); $('#fileInput').value=''; renderFiles();
+});
+function renderFiles(){
+  filesList.innerHTML='';
+  state.files.forEach(f=>{
+    const d=document.createElement('div'); d.className='item';
+    const a=document.createElement('a'); a.textContent='Download'; a.className='btn secondary'; a.href=f.dataUrl; a.download=f.name;
+    d.innerHTML=`<div><b>${f.name}</b> <span class="meta">(${(f.size/1024).toFixed(1)} KB • ${new Date(f.ts).toLocaleString()})</span></div>`;
+    d.appendChild(a);
+    const del=document.createElement('button'); del.textContent='Delete'; del.className='btn danger'; del.onclick=()=>{ if(confirm('Delete file?')){ state.files=state.files.filter(x=>x.id!==f.id); save(); renderFiles(); } };
+    d.appendChild(del);
+    filesList.appendChild(d);
+  });
+}
+
+/* ========= Export / Import / Clear ========= */
+$('#exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='study-planner-backup.json'; a.click();
+  URL.revokeObjectURL(url);
+};
+$('#importBtn').onclick=()=>{
+  const f=$('#importInput').files[0]; if(!f) return alert('Choose a JSON backup file.');
+  const r=new FileReader(); r.onload=()=>{
+    try{ const obj=JSON.parse(r.result); Object.assign(state,obj); save(); boot(); alert('Imported!'); }
+    catch{ alert('Invalid file.'); }
+  }; r.readAsText(f);
+};
+$('#clearBtn').onclick=()=>{
+  if(confirm('This clears sessions, notes, files. Continue?')){
+    state.sessions=[]; state.notes=[]; state.files=[]; save(); boot();
+  }
+};
+
+/* ========= Notifications ========= */
+const soundMap={
+  ding: $('#snd-ding'), bell: $('#snd-bell'), pop: $('#snd-pop')
+};
+function playSound(){ (soundMap[state.settings.sound]||$('#snd-ding')).currentTime=0; (soundMap[state.settings.sound]||$('#snd-ding')).play().catch(()=>{}); }
+function notify(title, body){
+  playSound();
+  if('Notification' in window){
+    if(Notification.permission==='granted'){ new Notification(title,{body}); }
+    else if(Notification.permission!=='denied'){ Notification.requestPermission().then(p=>{ if(p==='granted') new Notification(title,{body}); else alert(title+'\n'+body); }); }
+    else alert(title+'\n'+body);
+  } else alert(title+'\n'+body);
+}
+$('#testNotif').onclick=()=>notify('Study Planner','This is a test notification.');
+$('#reqPerm').onclick=()=>{ if('Notification' in window) Notification.requestPermission(); };
+
+/* Schedule session reminders every minute */
+let reminderTimer=null;
+function scheduleAllReminders(){
+  if(reminderTimer) clearInterval(reminderTimer);
+  reminderTimer=setInterval(checkReminders, 60000);
+  checkReminders(); // run once now
+}
+function checkReminders(){
+  const nb = Number($('#notifyBefore').value||state.settings.notifyBefore);
+  const now=new Date();
+  const soon=new Date(now.getTime()+minutes(nb));
+  const autoBreakMin = Number($('#autoBreak').value||state.settings.autoBreak);
+
+  state.sessions.forEach(s=>{
+    // upcoming start notification
+    const startAt = hmToDate(s.start, s.day);
+    if(startAt>now && startAt<=soon){
+      notify('⏰ Upcoming Study', `${s.subject} starts at ${s.start} (${s.day})`);
+    }
+    // auto break suggestion near end or after long work
+    const endAt = hmToDate(s.end, s.day);
+    if(endAt>now && endAt<=soon){
+      notify('🧘 Break Time', `Wrap up ${s.subject}. Take a short break!`);
+    }
+  });
+
+  // Smart periodic break (every autoBreak minutes while in focus phase)
+  if(pomo.running && pomo.phase==='work'){
+    const elapsed = (Date.now()-pomo.phaseStart)/60000;
+    if(elapsed>=Number($('#autoBreak').value)){
+      notify('Break Reminder', 'You have been focusing for a while. Stretch for a minute!');
+      pomo.phaseStart=Date.now(); // reset for next periodic reminder
+    }
+  }
+}
+
+/* ========= Settings Bind ========= */
+$('#notifyBefore').oninput=()=>{ state.settings.notifyBefore=Number($('#notifyBefore').value); save(); };
+$('#soundSel').oninput=()=>{ state.settings.sound=$('#soundSel').value; save(); };
+$('#autoBreak').oninput=()=>{ state.settings.autoBreak=Number($('#autoBreak').value); save(); };
+
+/* ========= Pomodoro / Focus ========= */
+const pomo={
+  running:false, timer:null, phase:'work', // work/break/long
+  remaining:0, cycle:0, phaseStart:Date.now()
+};
+function ms(mins){return Math.max(0, Math.round(mins*60)*1000)}
+function fmt(ms){ const s=Math.max(0,Math.floor(ms/1000)); const m=String(Math.floor(s/60)).padStart(2,'0'); const ss=String(s%60).padStart(2,'0'); return `${m}:${ss}`; }
+function setPhase(ph, minutes){
+  pomo.phase=ph; pomo.remaining=ms(minutes); pomo.phaseStart=Date.now();
+  $('#pomoPhase').textContent = ph==='work' ? `Focus time (cycle ${pomo.cycle+1})` : (ph==='long'?'Long break':'Short break');
+  $('#timerDisplay').textContent = fmt(pomo.remaining);
+  if(ph!=='work') notify('Break ⏸', 'Relax your eyes and stretch.');
+  else notify('Focus ▶', 'Let’s get started!');
+}
+function tick(){
+  pomo.remaining-=1000;
+  $('#timerDisplay').textContent = fmt(pomo.remaining);
+  if(pomo.remaining<=0){
+    clearInterval(pomo.timer);
+    // transition
+    if(pomo.phase==='work'){
+      playSound();
+      if(pomo.cycle+1===Number($('#pomoCycles').value)){
+        setPhase('long', Number($('#pomoLong').value));
+      }else{
+        setPhase('break', Number($('#pomoBreak').value));
+      }
+    }else{ // break finished
+      if(pomo.phase==='long'){ pomo.cycle=0; }
+      else pomo.cycle++;
+      setPhase('work', Number($('#pomoWork').value));
+    }
+    startTimer();
+  }
+}
+function startTimer(){
+  if(pomo.running) return;
+  pomo.running=true;
+  pomo.timer=setInterval(tick,1000);
+}
+function pauseTimer(){
+  if(!pomo.running) return;
+  pomo.running=false; clearInterval(pomo.timer);
+}
+function resetTimer(){
+  pauseTimer(); pomo.cycle=0;
+  setPhase('work', Number($('#pomoWork').value));
+}
+$('#startPomo').onclick=()=>startTimer();
+$('#pausePomo').onclick=()=>pauseTimer();
+$('#resetPomo').onclick=()=>resetTimer();
+$('#pomoWork').oninput=$('#pomoBreak').oninput=$('#pomoLong').oninput=$('#pomoCycles').oninput=()=>{
+  state.settings.pomo={work:Number($('#pomoWork').value),break:Number($('#pomoBreak').value),long:Number($('#pomoLong').value),cycles:Number($('#pomoCycles').value)};
+  save(); resetTimer();
+};
+$('#fullBtn').onclick=()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); };
+$('#hideUI').onchange=(e)=>{ document.querySelectorAll('.card:not(:has(#timerDisplay))').forEach(el=> el.style.display = e.target.checked ? 'none':''); };
+
+/* ========= Boot ========= */
+function boot(){
+  // settings -> inputs
+  $('#notifyBefore').value=state.settings.notifyBefore;
+  $('#soundSel').value=state.settings.sound;
+  $('#autoBreak').value=state.settings.autoBreak;
+  $('#pomoWork').value=state.settings.pomo.work;
+  $('#pomoBreak').value=state.settings.pomo.break;
+  $('#pomoLong').value=state.settings.pomo.long;
+  $('#pomoCycles').value=state.settings.pomo.cycles;
+
+  renderTabs(); renderSessions(); renderNotes(); renderFiles();
+  resetTimer();
+  scheduleAllReminders();
+}
+boot();
+</script>
+</body>
+</html>
